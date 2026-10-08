@@ -1,11 +1,30 @@
-<<<<<<< HEAD
-# Ramatechcode Lab & Tech — School Partnership Portal
+# Ramatechcode Lab & Tech — Partnership & Learner Portal
 
 A full website + portal for Ramatechcode Lab & Tech: a public landing page, a
-school registration/login portal (student management, flexible Flutterwave
-payments with references, complaints, location sharing), and an admin
-dashboard (schools overview, live location map, all payments, complaint
-replies).
+registration/login portal for **partner schools** and **individual learners**
+(students, payments with references, complaints, location sharing), and an admin
+dashboard (members overview, branches, live location map, all payments, complaint replies).
+
+## Fees
+
+| Account type | Fee |
+|---|---|
+| Individual learner | **₦5,000 per month** |
+| Partner school | **₦4,000 per student, per month** |
+
+Fees live in `server/config/business.js` (and the matching `public/js/site-data.js`).
+Change them in both places.
+
+## Branches
+
+| Branch | Address |
+|---|---|
+| Head Office | Meiran, Abule Egba, Lagos State |
+| Ijoko Road Branch | Ijoko Road, Sango Ota |
+| Lusada Branch | Back of Petrocam, Lusada, Igbesa |
+
+Also defined in both `server/config/business.js` and `public/js/site-data.js`.
+Every member picks a branch at registration (editable later in their profile).
 
 ## Stack
 
@@ -15,11 +34,6 @@ replies).
 - **Payments:** Flutterwave inline checkout + server-side verification + webhook
 - **Map:** Leaflet.js + OpenStreetMap (no API key required)
 
-> Note: the original brief mentioned both MongoDB and Firebase. This build
-> uses MongoDB only, since running two databases side by side would just be
-> duplicate plumbing for the same data. Swap in Firebase later if you prefer —
-> the routes are isolated in `/server/routes` so only the model layer would change.
-
 ## 1. Backend setup
 
 ```bash
@@ -28,18 +42,14 @@ npm install
 cp .env.example .env
 ```
 
-Fill in `.env`:
-
 | Variable | Where to get it |
 |---|---|
 | `MONGO_URI` | MongoDB Atlas → Connect → Drivers |
 | `JWT_SECRET` | Any long random string |
-| `ADMIN_EMAIL` / `ADMIN_PASSWORD` | Whatever you want the first admin login to be — created automatically on first boot |
+| `ADMIN_EMAIL` / `ADMIN_PASSWORD` | First admin login — created automatically on first boot |
 | `FLW_PUBLIC_KEY` / `FLW_SECRET_KEY` | Flutterwave Dashboard → Settings → API Keys |
-| `FLW_SECRET_HASH` | Flutterwave Dashboard → Settings → Webhooks (set your own secret hash there, then paste it here) |
+| `FLW_SECRET_HASH` | Flutterwave Dashboard → Settings → Webhooks |
 | `CLIENT_URL` | Where your frontend is hosted, for CORS |
-
-Run it:
 
 ```bash
 npm run dev      # with nodemon
@@ -47,78 +57,60 @@ npm run dev      # with nodemon
 npm start
 ```
 
-The API runs on `http://localhost:5000/api`. On first boot it automatically
-creates the admin account from `ADMIN_EMAIL` / `ADMIN_PASSWORD` — log in at
-`admin-login.html` with those credentials, then change the password by
-updating the database directly (no "change password" UI is included yet).
+`node server.js` also works from the project root (it just loads `server/server.js`).
+
+**Upgrading an existing database:** on boot the server automatically marks every
+existing account as a `school` and assigns it to the Head Office branch. Old
+payments keep working — their single "month for" value is shown as 1 month.
+Change a school's branch in the Members tab afterwards if needed.
 
 ## 2. Flutterwave webhook
 
-In your Flutterwave dashboard, set the webhook URL to:
+Set the webhook URL in your Flutterwave dashboard to
+`https://your-backend-domain.com/api/payments/webhook` with a secret hash matching
+`FLW_SECRET_HASH`. The webhook is a backup; the primary confirmation is
+`/api/payments/verify`, which re-checks the transaction with Flutterwave.
 
-```
-https://your-backend-domain.com/api/payments/webhook
-```
+## 3. How it works
 
-and set a secret hash there that matches `FLW_SECRET_HASH` in `.env`. The
-webhook is a backup confirmation path — the primary confirmation happens
-immediately in-browser via `/api/payments/verify`, which re-checks the
-transaction with Flutterwave's servers before marking it successful (the
-frontend's word alone is never trusted).
+- **Register** (`register.html`): choose *A school* or *An individual*.
+  - Schools: school name/type, contact person, branch, address, phone, email, password.
+  - Individuals: full name, gender, date of birth, occupation, education level,
+    course of interest, emergency contact, branch, address, phone, email, password.
+    (`register.html?type=individual` preselects the individual form.)
+- **Dashboard** (`dashboard.html`): adapts to the account type.
+  - Schools get Students, Payments, Complaints, School profile.
+  - Individuals get Payments, Complaints, My profile (their registration details).
+  - **Payments:** choose a starting month and **how many months** (1–12). Schools also enter
+    **how many students**. The amount auto-calculates (₦4,000 × students × months, or
+    ₦5,000 × months) and can still be edited for part payments. Every payment gets a unique
+    `RTC-...` reference.
+  - **Payment history** shows: reference + Flutterwave transaction ID, remittance (amount
+    confirmed received, with payment method), months paid (count and range), students
+    covered (schools), status and date.
+- **Admin** (`admin-login.html` → `admin.html`):
+  - Overview: schools, individuals, school students, revenue, open complaints, map.
+  - **Members & map:** schools and individuals with filters by type and branch, months paid,
+    revenue, a **Details** popup (full individual registration or school details), approve/suspend.
+  - **Branches:** per-branch schools, individuals, students, months paid and revenue.
+  - **All payments:** same history columns across everyone, filterable by type, branch and status,
+    with a totals line.
+  - Complaints with reply + status workflow.
 
-## 3. Frontend setup
+## 4. Data model
 
-The frontend is static — no build step. Open `/public` with any static file
-server, e.g.:
+- `School` — one account model for both types (`accountType: school | individual`). For an
+  individual, `schoolName`/`contactName` hold their full name and the `individual` sub-document
+  holds the registration details. Also: `branch`, hashed password, status, GPS location.
+- `Student` — belongs to a school.
+- `Payment` — reference, Flutterwave transaction id, `amount`, `expectedAmount`, `amountRemitted`,
+  `paymentMethod`, `months[]`, `monthsCount`, `coversStudents`, plus a snapshot of `accountType`
+  and `branch`.
+- `Complaint`, `Admin` — unchanged.
 
-```bash
-cd public
-npx serve .
-```
+## 5. Security notes for production
 
-`public/js/config.js` points at `http://localhost:5000/api` automatically
-when running on `localhost`; update the fallback in that file to your
-deployed backend URL for production.
-
-## 4. How the pieces fit together
-
-- **`index.html`** — public landing page, built from the proposal's curriculum,
-  objectives, requirements and pricing.
-- **`register.html` / `login.html`** — school account creation and login.
-- **`dashboard.html`** — school portal:
-  - **Students** — add, edit, delete students interested in the programme.
-  - **Payments** — enter *any* amount (not fixed to a per-student fee), pay via
-    Flutterwave inline checkout, and get a unique reference (`RTC-...`) for
-    every payment, verified server-side.
-  - **Complaints** — file and track complaints.
-  - **School profile** — edit school info and share exact GPS location via the
-    browser's Geolocation API (one tap, asks for permission).
-- **`admin-login.html` / `admin.html`** — admin console:
-  - Overview stats across every school.
-  - A live Leaflet map plotting every school that has shared its location,
-    with a popup linking straight to Google Maps.
-  - Full schools table with approve/suspend controls.
-  - All payments across all schools.
-  - All complaints, with a reply + status workflow.
-
-## 5. Data model
-
-- `School` — registration info, hashed password, status, GPS location, editable monthly fee reference.
-- `Student` — belongs to a school; full CRUD from the school dashboard.
-- `Payment` — belongs to a school; any amount, a generated reference, Flutterwave transaction id, status.
-- `Complaint` — belongs to a school; subject/message, status, admin reply.
-- `Admin` — created automatically from `.env` on first boot.
-
-## 6. Security notes for production
-
-- Passwords are hashed with bcrypt; never stored in plain text.
-- JWTs are used for both school and admin sessions, checked on every protected route.
-- Payments are verified server-side against Flutterwave's API — the amount,
-  currency and reference are all cross-checked before a payment is marked successful.
-- Swap `FLW_PUBLIC_KEY`/`FLW_SECRET_KEY` for live keys only once you've tested
-  fully with Flutterwave's test keys and test cards.
-- Put the backend behind HTTPS before going live; browsers block Geolocation
-  access on plain HTTP for any origin other than `localhost`.
-=======
-# partners.ramatechcode.com
->>>>>>> d47b59f364e4797e20009814f658c3e79407c507
+- Passwords are hashed with bcrypt; JWTs protect every private route.
+- Payments are verified server-side against Flutterwave (amount, currency, reference).
+- Use live Flutterwave keys only after full testing with test cards.
+- Serve over HTTPS — browsers block Geolocation on plain HTTP.
