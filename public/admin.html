@@ -1,0 +1,162 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Admin — Ramatechcode Lab & Tech</title>
+<link rel="stylesheet" href="css/style.css">
+<link rel="stylesheet" href="css/app.css">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<style>
+  #schoolsMap { height: 420px; border-radius: var(--radius); border: 1px solid #eee5d3; margin-bottom: 24px; }
+  .leaflet-popup-content { font-family: var(--font-body); font-size: 13.5px; }
+  .leaflet-popup-content strong { font-family: var(--font-display); }
+</style>
+</head>
+<body class="app-body">
+
+<div class="app-shell">
+  <aside class="sidebar" id="sidebar">
+   <div class="brand"><img src="logo.jpeg" alt="Ramatechcode Lab & Tech logo" class="brand-mark"> Ramatechcode Lab & Tech</div>
+    <nav class="side-nav">
+      <button data-view="overview" class="active"><span class="dot"></span> Overview</button>
+      <button data-view="schools"><span class="dot"></span> Members & map</button>
+      <button data-view="branches"><span class="dot"></span> Branches</button>
+      <button data-view="payments"><span class="dot"></span> All payments</button>
+      <button data-view="complaints"><span class="dot"></span> Complaints</button>
+    </nav>
+    <div class="sidebar-foot">
+      <div class="school-name">Admin console</div>
+      <div class="school-status" id="adminName" style="color:var(--silkscreen-dim);">—</div>
+      <button class="btn btn-outline btn-block" id="logoutBtn">Log out</button>
+    </div>
+  </aside>
+
+  <div class="main-area">
+    <div class="topbar"><h1 id="viewTitle">Overview</h1></div>
+    <div class="content" style="max-width:1200px;">
+
+      <!-- OVERVIEW -->
+      <section data-panel="overview">
+        <div class="stat-grid">
+          <div class="stat-card"><span class="pcb-label">Schools</span><div class="stat-num" id="statSchools">0</div></div>
+          <div class="stat-card"><span class="pcb-label">Individuals</span><div class="stat-num" id="statIndividuals">0</div></div>
+          <div class="stat-card"><span class="pcb-label">School students</span><div class="stat-num" id="statStudents">0</div></div>
+          <div class="stat-card"><span class="pcb-label">Total revenue</span><div class="stat-num" id="statRevenue">₦0</div></div>
+          <div class="stat-card"><span class="pcb-label">Open complaints</span><div class="stat-num" id="statComplaints">0</div></div>
+        </div>
+        <div class="panel">
+          <div class="panel-head"><h2>Members by location</h2></div>
+          <div id="schoolsMap"></div>
+          <p style="color:var(--ink-dim); font-size:13px;">Only schools and individuals that have shared their location appear on the map.</p>
+        </div>
+      </section>
+
+      <!-- SCHOOLS -->
+      <section data-panel="schools" hidden>
+        <div class="panel">
+          <div class="panel-head"><h2>All registered schools & individuals</h2></div>
+          <div class="filters">
+            <div class="field"><label for="schoolsTypeFilter">Account type</label>
+              <select id="schoolsTypeFilter">
+                <option value="">All types</option>
+                <option value="school">Schools</option>
+                <option value="individual">Individuals</option>
+              </select>
+            </div>
+            <div class="field"><label for="schoolsBranchFilter">Branch</label><select id="schoolsBranchFilter"></select></div>
+          </div>
+          <div id="schoolsTableWrap"></div>
+        </div>
+      </section>
+
+      <!-- BRANCHES -->
+      <section data-panel="branches" hidden>
+        <div class="panel">
+          <div class="panel-head"><h2>Branches</h2></div>
+          <div class="branch-grid" id="branchesWrap"></div>
+        </div>
+      </section>
+
+      <!-- PAYMENTS -->
+      <section data-panel="payments" hidden>
+        <div class="panel">
+          <div class="panel-head"><h2>All payments</h2></div>
+          <div class="filters">
+            <div class="field"><label for="payTypeFilter">Account type</label>
+              <select id="payTypeFilter">
+                <option value="">All types</option>
+                <option value="school">Schools</option>
+                <option value="individual">Individuals</option>
+              </select>
+            </div>
+            <div class="field"><label for="payBranchFilter">Branch</label><select id="payBranchFilter"></select></div>
+            <div class="field"><label for="payStatusFilter">Status</label>
+              <select id="payStatusFilter">
+                <option value="">All statuses</option>
+                <option value="successful">Successful</option>
+                <option value="pending">Pending</option>
+                <option value="failed">Failed</option>
+              </select>
+            </div>
+          </div>
+          <div class="summary-line" id="paymentsSummary"></div>
+          <div id="paymentsTableWrap"></div>
+        </div>
+      </section>
+
+      <!-- COMPLAINTS -->
+      <section data-panel="complaints" hidden>
+        <div class="panel">
+          <div class="panel-head"><h2>All complaints</h2></div>
+          <div id="complaintsTableWrap"></div>
+        </div>
+      </section>
+
+    </div>
+  </div>
+</div>
+
+<!-- Reply modal -->
+<div class="modal-backdrop" id="replyModalBackdrop">
+  <div class="modal">
+    <h3>Respond to complaint</h3>
+    <form id="replyForm">
+      <input type="hidden" id="replyComplaintId">
+      <div class="field">
+        <label for="replyStatus">Status</label>
+        <select id="replyStatus">
+          <option value="open">Open</option>
+          <option value="in_progress">In progress</option>
+          <option value="resolved">Resolved</option>
+        </select>
+      </div>
+      <div class="field">
+        <label for="replyMessage">Reply</label>
+        <textarea id="replyMessage" placeholder="Your response..."></textarea>
+      </div>
+      <div class="modal-close-row">
+        <button type="button" class="btn btn-outline-dark" id="cancelReply">Cancel</button>
+        <button type="submit" class="btn btn-copper">Save</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- Member details modal -->
+<div class="modal-backdrop" id="detailsModalBackdrop">
+  <div class="modal wide">
+    <h3 id="detailsTitle">Details</h3>
+    <dl class="detail-list" id="detailsList"></dl>
+    <div class="modal-close-row">
+      <button type="button" class="btn btn-copper" id="closeDetails">Close</button>
+    </div>
+  </div>
+</div>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="js/config.js"></script>
+<script src="js/site-data.js"></script>
+<script src="js/admin.js"></script>
+</body>
+</html>

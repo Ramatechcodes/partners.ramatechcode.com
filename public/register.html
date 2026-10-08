@@ -1,0 +1,239 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Create an account — Ramatechcode Lab & Tech</title>
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<div class="auth-shell">
+  <div class="auth-card">
+   <div class="brand"><img src="logo.jpeg" alt="Ramatechcode Lab & Tech logo" class="brand-mark"> Ramatechcode Lab & Tech</div>
+    <h1>Create your account</h1>
+    <p>Register a school, or join as an individual learner.</p>
+
+    <div class="type-toggle" role="tablist" aria-label="Account type">
+      <button type="button" class="type-option active" id="typeSchool" data-type="school">
+        <strong>A school</strong><span>₦4,000 per student / month</span>
+      </button>
+      <button type="button" class="type-option" id="typeIndividual" data-type="individual">
+        <strong>An individual</strong><span>₦5,000 / month</span>
+      </button>
+    </div>
+
+    <div class="alert alert-error" id="errorBox"></div>
+    <div class="alert alert-success" id="successBox"></div>
+
+    <form id="registerForm" class="form-dark">
+
+      <!-- SCHOOL-ONLY -->
+      <div data-for="school">
+        <div class="field">
+          <label for="schoolName">School name</label>
+          <input id="schoolName" type="text" placeholder="e.g. Bright Future Academy" required>
+        </div>
+        <div class="field">
+          <label for="schoolType">School type</label>
+          <select id="schoolType">
+            <option value="Primary & Secondary">Primary & Secondary</option>
+            <option value="Primary">Primary only</option>
+            <option value="Secondary">Secondary only</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="contactName">Contact person</label>
+          <input id="contactName" type="text" placeholder="Principal / ICT coordinator name" required>
+        </div>
+      </div>
+
+      <!-- INDIVIDUAL-ONLY -->
+      <div data-for="individual" class="is-hidden">
+        <div class="form-section-title">Personal details</div>
+        <div class="field">
+          <label for="fullName">Full name</label>
+          <input id="fullName" type="text" placeholder="Surname first, as on your ID" required>
+        </div>
+        <div class="grid-2">
+          <div class="field">
+            <label for="gender">Gender</label>
+            <select id="gender" required>
+              <option value="" disabled selected>Select...</option>
+              <option>Male</option>
+              <option>Female</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="dateOfBirth">Date of birth</label>
+            <input id="dateOfBirth" type="date" required>
+          </div>
+        </div>
+        <div class="grid-2">
+          <div class="field">
+            <label for="occupation">Occupation / school attending <span style="opacity:.6">(optional)</span></label>
+            <input id="occupation" type="text" placeholder="e.g. Student, Trader">
+          </div>
+          <div class="field">
+            <label for="educationLevel">Education level <span style="opacity:.6">(optional)</span></label>
+            <select id="educationLevel">
+              <option value="">Select...</option>
+              <option>Primary</option>
+              <option>Secondary</option>
+              <option>OND / NCE</option>
+              <option>HND / Bachelor's</option>
+              <option>Postgraduate</option>
+              <option>Other</option>
+            </select>
+          </div>
+        </div>
+        <div class="field">
+          <label for="interestedCourse">Course you are interested in</label>
+          <select id="interestedCourse" required></select>
+        </div>
+        <div class="form-section-title">Emergency contact</div>
+        <div class="grid-2">
+          <div class="field">
+            <label for="emergencyContactName">Contact name</label>
+            <input id="emergencyContactName" type="text" placeholder="Parent / guardian / relative" required>
+          </div>
+          <div class="field">
+            <label for="emergencyContactPhone">Contact phone</label>
+            <input id="emergencyContactPhone" type="tel" placeholder="080..." required>
+          </div>
+        </div>
+      </div>
+
+      <!-- SHARED -->
+      <div class="form-section-title">Branch & contact</div>
+      <div class="field">
+        <label for="branch">Branch</label>
+        <select id="branch" required></select>
+      </div>
+      <div class="field">
+        <label for="address" id="addressLabel">School address</label>
+        <input id="address" type="text" placeholder="Street, city, state" required>
+      </div>
+      <div class="field">
+        <label for="phone">Phone number</label>
+        <input id="phone" type="tel" placeholder="080..." required>
+      </div>
+      <div class="field">
+        <label for="email">Email address</label>
+        <input id="email" type="email" placeholder="you@example.com" required>
+      </div>
+      <div class="field">
+        <label for="password">Create a password</label>
+        <input id="password" type="password" placeholder="At least 6 characters" minlength="6" required>
+      </div>
+
+      <div class="price-hint" id="priceHint">₦4,000 per student, per month</div>
+      <button type="submit" class="btn btn-copper btn-block" id="submitBtn">Create school portal</button>
+    </form>
+
+    <p class="auth-foot">Already registered? <a href="login.html">Log in</a></p>
+    <p class="auth-foot"><a href="index.html">← Back to home</a></p>
+  </div>
+</div>
+
+<script src="js/config.js"></script>
+<script src="js/site-data.js"></script>
+<script src="js/courses-data.js"></script>
+<script>
+const form = document.getElementById('registerForm');
+const errorBox = document.getElementById('errorBox');
+const successBox = document.getElementById('successBox');
+const submitBtn = document.getElementById('submitBtn');
+const val = (id) => document.getElementById(id).value.trim();
+
+let accountType = 'school';
+
+// Branches + courses
+fillBranchSelect(document.getElementById('branch'), { placeholder: 'Choose a branch...' });
+document.getElementById('interestedCourse').innerHTML =
+  '<option value="" disabled selected>Select a course...</option>' +
+  COURSES.map(c => `<option>${c.title}</option>`).join('');
+
+function setType(type) {
+  accountType = type;
+  document.querySelectorAll('.type-option').forEach(b => b.classList.toggle('active', b.dataset.type === type));
+
+  // Show/hide the matching block, and disable hidden inputs so the browser doesn't validate them
+  document.querySelectorAll('[data-for]').forEach(block => {
+    const show = block.dataset.for === type;
+    block.classList.toggle('is-hidden', !show);
+    block.querySelectorAll('input, select, textarea').forEach(el => { el.disabled = !show; });
+  });
+
+  const isInd = type === 'individual';
+  document.getElementById('addressLabel').textContent = isInd ? 'Home address' : 'School address';
+  document.getElementById('priceHint').textContent = isInd
+    ? '₦' + PRICING.individualMonthly.toLocaleString('en-NG') + ' per month'
+    : '₦' + PRICING.schoolPerStudentMonthly.toLocaleString('en-NG') + ' per student, per month';
+  submitBtn.textContent = isInd ? 'Create my account' : 'Create school portal';
+  document.querySelector('.auth-card h1').textContent = isInd ? 'Register as an individual' : 'Register your school';
+}
+
+document.querySelectorAll('.type-option').forEach(b => b.addEventListener('click', () => setType(b.dataset.type)));
+
+// Date of birth can't be in the future
+document.getElementById('dateOfBirth').max = new Date().toISOString().slice(0, 10);
+
+// Landing-page links can preselect: register.html?type=individual
+setType(new URLSearchParams(location.search).get('type') === 'individual' ? 'individual' : 'school');
+
+form.addEventListener('submit', async (e) => {
+  e.preventDefault();
+  errorBox.classList.remove('show');
+  successBox.classList.remove('show');
+  submitBtn.disabled = true;
+  const originalLabel = submitBtn.textContent;
+  submitBtn.textContent = 'Creating your account...';
+
+  const body = {
+    accountType,
+    branch: val('branch'),
+    address: val('address'),
+    phone: val('phone'),
+    email: val('email'),
+    password: document.getElementById('password').value
+  };
+
+  if (accountType === 'individual') {
+    Object.assign(body, {
+      fullName: val('fullName'),
+      gender: val('gender'),
+      dateOfBirth: val('dateOfBirth'),
+      occupation: val('occupation'),
+      educationLevel: val('educationLevel'),
+      interestedCourse: val('interestedCourse'),
+      emergencyContactName: val('emergencyContactName'),
+      emergencyContactPhone: val('emergencyContactPhone')
+    });
+  } else {
+    Object.assign(body, {
+      schoolName: val('schoolName'),
+      schoolType: val('schoolType'),
+      contactName: val('contactName')
+    });
+  }
+
+  try {
+    const data = await apiRequest('/auth/register', { method: 'POST', body });
+
+    localStorage.setItem('rtc_token', data.token);
+    localStorage.setItem('rtc_school', JSON.stringify(data.school));
+
+    successBox.textContent = 'Account created! Taking you to your dashboard...';
+    successBox.classList.add('show');
+    setTimeout(() => { window.location.href = 'dashboard.html'; }, 900);
+  } catch (err) {
+    errorBox.textContent = err.message;
+    errorBox.classList.add('show');
+    errorBox.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    submitBtn.disabled = false;
+    submitBtn.textContent = originalLabel;
+  }
+});
+</script>
+</body>
+</html>

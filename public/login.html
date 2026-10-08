@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Log in — Ramatechcode Lab & Tech</title>
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<div class="auth-shell">
+  <div class="auth-card">
+   <div class="brand"><img src="logo.jpeg" alt="Ramatechcode Lab & Tech logo" class="brand-mark"> Ramatechcode Lab & Tech</div>
+    <h1>Log in</h1>
+    <p>Schools and individual learners — access your dashboard, payments and complaints.</p>
+
+    <div class="alert alert-error" id="errorBox"></div>
+
+    <form id="loginForm" class="form-dark">
+      <div class="field">
+        <label for="email">Email address</label>
+        <input id="email" type="email" required>
+      </div>
+      <div class="field">
+        <label for="password">Password</label>
+        <input id="password" type="password" required>
+      </div>
+      <button type="submit" class="btn btn-copper btn-block" id="submitBtn">Log in</button>
+    </form>
+
+    <p class="auth-foot">New here? <a href="register.html">Create an account</a></p>
+    <p class="auth-foot"><a href="admin-login.html">Admin login →</a></p>
+    <p class="auth-foot"><a href="index.html">← Back to home</a></p>
+  </div>
+</div>
+
+<script src="js/config.js"></script>
+<script>
+const form = document.getElementById('loginForm');
+const errorBox = document.getElementById('errorBox');
+const submitBtn = document.getElementById('submitBtn');
+
+form.addEventListener('submit', async (e) => {
+  e.preventDefault();
+  errorBox.classList.remove('show');
+  submitBtn.disabled = true;
+  submitBtn.textContent = 'Logging in...';
+
+  try {
+    const data = await apiRequest('/auth/login', {
+      method: 'POST',
+      body: {
+        email: document.getElementById('email').value.trim(),
+        password: document.getElementById('password').value
+      }
+    });
+    localStorage.setItem('rtc_token', data.token);
+    localStorage.setItem('rtc_school', JSON.stringify(data.school));
+    window.location.href = 'dashboard.html';
+  } catch (err) {
+    errorBox.textContent = err.message;
+    errorBox.classList.add('show');
+    submitBtn.disabled = false;
+    submitBtn.textContent = 'Log in';
+  }
+});
+</script>
+</body>
+</html>
